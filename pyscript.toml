@@ -1,0 +1,10 @@
+# Configurazione PyScript (@pyscript/core 0.7.31, Pyodide 314.0.2).
+# All'avvio si carica solo numpy; sympy viene caricato più tardi, su richiesta
+# (vedi main.py, funzione assicura_sympy).
+name = "Definizione di limite"
+packages = ["numpy"]
+
+[files]
+"./calcolo.py" = "./calcolo.py"
+"./esempi.py" = "./esempi.py"
+"./grafico.py" = "./grafico.py"

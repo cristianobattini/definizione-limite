@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Definizione di limite (ε-δ) — visualizzatore interattivo</title>
+  <meta name="description" content="Visualizzatore interattivo della definizione formale di limite (ε-δ, ε-N, ε-M) per successioni e funzioni, scritto in Python con PyScript.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>ε</text></svg>">
+
+  <!-- KaTeX (definizione formale) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+  <!-- Plotly.js (grafico) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.1/plotly.min.js"></script>
+  <!-- PyScript (Pyodide) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@pyscript/core@0.7.31/dist/core.css">
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@pyscript/core@0.7.31/dist/core.js"></script>
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <h1>Definizione di limite <span class="sottotitolo">ε-δ, ε-N, ε-M interattivi</span></h1>
+    <div id="stato-py" class="stato caricamento" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span> Caricamento Python…
+    </div>
+  </header>
+
+  <main>
+    <form id="controlli" class="pannello" autocomplete="off" onsubmit="return false">
+      <fieldset id="fs-controlli" disabled>
+        <label class="campo">
+          <span>Esempio</span>
+          <select id="sel-esempio"></select>
+        </label>
+
+        <div class="campo">
+          <span>Oggetto</span>
+          <div class="segmenti" role="radiogroup">
+            <label><input type="radio" name="tipo" value="funz" checked> Funzione</label>
+            <label><input type="radio" name="tipo" value="succ"> Successione</label>
+          </div>
+        </div>
+
+        <label class="campo">
+          <span id="lbl-expr">f(x) =</span>
+          <input id="inp-expr" type="text" inputmode="text" spellcheck="false"
+                 placeholder="es. sin(x)/x" aria-describedby="err-expr">
+          <small id="err-expr" class="errore" aria-live="polite"></small>
+        </label>
+
+        <div class="riga" id="riga-punto">
+          <label class="campo">
+            <span>x tende a</span>
+            <select id="sel-punto">
+              <option value="x0">x₀</option>
+              <option value="+inf">+∞</option>
+              <option value="-inf">−∞</option>
+            </select>
+          </label>
+          <label class="campo" id="campo-x0">
+            <span>x₀</span>
+            <input id="inp-x0" type="number" step="any" value="0">
+          </label>
+          <label class="campo" id="campo-lato">
+            <span>Lato</span>
+            <select id="sel-lato">
+              <option value="entrambi">bilaterale</option>
+              <option value="destro">destro (x₀⁺)</option>
+              <option value="sinistro">sinistro (x₀⁻)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="riga">
+          <label class="campo">
+            <span>Limite</span>
+            <select id="sel-limite">
+              <option value="finito">finito L</option>
+              <option value="+inf">+∞</option>
+              <option value="-inf">−∞</option>
+            </select>
+          </label>
+          <label class="campo" id="campo-L">
+            <span>L</span>
+            <input id="inp-L" type="number" step="any" value="1">
+          </label>
+        </div>
+        <label class="spunta">
+          <input id="chk-Lauto" type="checkbox"> Calcola il limite con sympy
+        </label>
+        <small id="msg-L" class="nota-piccola" aria-live="polite"></small>
+
+        <div class="campo">
+          <span>Modalità</span>
+          <div class="segmenti" role="radiogroup">
+            <label><input type="radio" name="modo" value="manuale"> Manuale (gioco)</label>
+            <label><input type="radio" name="modo" value="auto" checked> Automatica</label>
+          </div>
+        </div>
+
+        <label class="campo cursore">
+          <span><span id="lbl-eps">ε</span> = <output id="out-eps">0.1</output></span>
+          <input id="rng-eps" type="range" min="0" max="1000" step="1" value="500">
+        </label>
+
+        <label class="campo cursore" id="campo-par">
+          <span><span id="lbl-par">δ</span> = <output id="out-par">0.1</output></span>
+          <input id="rng-par" type="range" min="0" max="1000" step="1" value="500">
+        </label>
+
+        <label class="campo cursore" id="campo-nmax">
+          <span>n<sub>max</sub> = <output id="out-nmax">200</output></span>
+          <input id="rng-nmax" type="range" min="10" max="2000" step="10" value="200">
+        </label>
+
+        <label class="spunta">
+          <input id="chk-zoom" type="checkbox"> Zoom automatico sul rettangolo
+        </label>
+
+        <div class="bottoni">
+          <button type="button" id="btn-anima">▶ Anima ε</button>
+          <button type="button" id="btn-vista">⟲ Vista</button>
+          <button type="button" id="btn-link">🔗 Copia link</button>
+        </div>
+        <small id="msg-link" class="nota-piccola" aria-live="polite"></small>
+      </fieldset>
+    </form>
+
+    <section class="area">
+      <div class="definizione pannello">
+        <div id="def-tex" class="tex">Definizione di limite</div>
+        <div id="val-tex" class="tex valori"></div>
+        <div id="badge" class="badge" aria-live="polite"></div>
+        <p id="nota-esempio" class="nota-esempio"></p>
+      </div>
+      <div class="grafico-box pannello">
+        <div id="grafico" aria-label="Grafico interattivo"></div>
+        <div id="attesa" class="attesa">Caricamento Python… la prima volta può richiedere qualche secondo.</div>
+      </div>
+      <p class="nota-fissa">
+        <strong>δ stimato</strong> (e così N e M): è una verifica <em>numerica</em> su un numero finito
+        di campioni, non una dimostrazione; può non vedere picchi molto stretti.
+        I punti in cui f non è definita sono esclusi.
+        <span id="tempo" class="tempo"></span>
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    Python nel browser con <a href="https://pyscript.net/">PyScript</a> (Pyodide), numpy, sympy,
+    <a href="https://plotly.com/javascript/">Plotly.js</a> e <a href="https://katex.org/">KaTeX</a>.
+  </footer>
+
+  <script type="py" src="./main.py" config="./pyscript.toml"></script>
+</body>
+</html>
