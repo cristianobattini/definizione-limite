@@ -24,18 +24,16 @@ N_CURVA = 1400      # campioni lineari della curva nel grafico
 N_CURVA_LOG = 500   # campioni logaritmici per lato verso x0
 MAX_PUNTI_VIOL = 300
 
+# Palette unica (tema scuro). I colori di ε (azzurro) e di δ/N/M (arancio)
+# sono gli stessi usati nel testo della spiegazione.
 TEMI = {
-    "chiaro": dict(sfondo="#ffffff", testo="#1f2937", griglia="#e5e7eb",
-                   curva="#64748b", eps="rgba(37,99,235,0.14)", eps_linea="#2563eb",
-                   delta="rgba(217,119,6,0.16)", delta_linea="#d97706",
-                   ok="#16a34a", ko="#dc2626", grigio="#9ca3af", rett_ok="rgba(22,163,74,0.12)",
-                   rett_ko="rgba(220,38,38,0.10)"),
-    "scuro": dict(sfondo="#111827", testo="#e5e7eb", griglia="#374151",
-                  curva="#94a3b8", eps="rgba(96,165,250,0.18)", eps_linea="#60a5fa",
-                  delta="rgba(251,191,36,0.16)", delta_linea="#fbbf24",
-                  ok="#4ade80", ko="#f87171", grigio="#6b7280", rett_ok="rgba(74,222,128,0.12)",
-                  rett_ko="rgba(248,113,113,0.12)"),
+    "scuro": dict(sfondo="rgba(0,0,0,0)", testo="#e8e9f5", griglia="rgba(148,155,214,0.16)",
+                  curva="#c4b5fd", eps="rgba(56,189,248,0.17)", eps_linea="#38bdf8",
+                  delta="rgba(251,191,36,0.20)", delta_linea="#fbbf24",
+                  ok="#34d399", ko="#fb7185", grigio="#7c80a6",
+                  rett_ok="rgba(52,211,153,0.14)", rett_ko="rgba(251,113,133,0.14)"),
 }
+TEMI["chiaro"] = TEMI["scuro"]   # compatibilità: il tema è sempre scuro
 
 
 # ---------------------------------------------------------------------------
@@ -470,25 +468,137 @@ def valori_tex(stato, es) -> str:
 
 
 def badge(stato, es) -> tuple[str, str]:
-    """(classe css, testo) del badge di esito."""
+    """(classe css, testo) del badge di esito: breve e amichevole."""
     nome = nome_param(stato)
     ver = es["verifica"]
+    piu = "più piccolo" if nome == "δ" else "più grande"
     if stato["modo"] == "auto":
         r = es["risultato"]
         if r is None:
             return "ko", "—"
         if r.trovato:
-            return "ok", f"✅ {r.messaggio}"
+            return "ok", f"🤖 Il computer risponde: {r.messaggio}"
         if r.stato == "fuori_dominio":
             return "warn", f"⚠️ {r.messaggio}"
-        extra = ""
-        if ver is not None and ver.n_viol and nome != "N":
-            extra = f" (anche con {nome} = {c.fmt(abs(es['usato']) if nome == 'M' else es['usato'])} ci sono punti fuori)"
-        return "ko", f"❌ {r.messaggio}{extra}"
+        return "ko", f"🚫 {r.messaggio[0].upper()}{r.messaggio[1:]}"
     if ver is None:
         return "ko", "—"
     if ver.n_dominio == 0:
-        return "warn", f"⚠️ nessun punto del dominio con questo {nome}"
+        return "warn", f"⚠️ Con questo {nome} non c'è nessun punto del dominio da controllare"
     if ver.ok:
-        return "ok", f"✅ condizione verificata con {nome} = {c.fmt(es['usato'])} (su {ver.n_dominio} campioni)"
-    return "ko", f"❌ condizione violata: {ver.n_viol} campioni fuori (in rosso)"
+        return "ok", (f"🎉 Risposta vincente! {nome} = {c.fmt(es['usato'])} funziona "
+                      f"(controllati {ver.n_dominio} punti)")
+    return "ko", f"💥 Non basta: {ver.n_viol} punti escono (in rosso). Prova un {nome} {piu}."
+
+
+def _h(v) -> str:
+    """Numero formattato per l'HTML (con apice per le potenze di 10)."""
+    s = c.fmt(v)
+    if "·10^" in s:
+        m, e = s.split("·10^")
+        return f"{m}·10<sup>{e}</sup>"
+    return s.replace("-", "−")
+
+
+def spiegazione(stato, es) -> list[tuple[str, str]]:
+    """Spiegazione passo per passo, con i valori correnti: lista di
+    (icona, html). Contiene solo testo fisso e numeri (niente input utente)."""
+    nome = nome_param(stato)
+    succ = stato["tipo"] == "succ"
+    q = "a<sub>n</sub>" if succ else "f(x)"
+    lim, e, L = stato["limite"], stato["eps"], stato["L"]
+    auto = stato["modo"] == "auto"
+    r = es["risultato"]
+    ver = es["verifica"]
+    v = es["usato"]
+    eps = '<span class="c-eps">'
+    dl = '<span class="c-delta">'
+    passi = []
+
+    # 1. la sfida
+    if lim == "finito":
+        passi.append(("🎯", f"<b>La sfida.</b> Lo Scettico sceglie {eps}ε = {_h(e)}</span>: "
+                      f"vuole {q} a distanza minore di {_h(e)} da L = {_h(L)}, cioè dentro la "
+                      f"{eps}striscia azzurra</span> {_h(L - e)} &lt; {q} &lt; {_h(L + e)}."))
+    else:
+        verso = "più grande di" if lim == "+inf" else "più piccolo di"
+        k = _h(e) if lim == "+inf" else _h(-e)
+        passi.append(("🎯", f"<b>La sfida.</b> Lo Scettico sceglie {eps}K = {_h(e)}</span>: "
+                      f"vuole {q} {verso} {k}, cioè nella {eps}zona azzurra</span> "
+                      f"{'sopra' if lim == '+inf' else 'sotto'} la retta y = {k}."))
+
+    # 2. la risposta
+    chi = "Il computer risponde" if auto else "Tu rispondi"
+    nessuno = auto and (r is None or not r.trovato)
+    if nessuno and succ:
+        risposta = (f"<b>La risposta.</b> Il computer controlla i termini fino a "
+                    f"n<sub>max</sub> = {stato['n_max']}… ma dopo qualunque N candidato c'è "
+                    f"ancora qualche termine che esce (in rosso).")
+    elif nessuno:
+        cerca = {"δ": "δ sempre più piccoli, fino a 10<sup>−10</sup>",
+                 "M": "M sempre più grandi, fino a 10<sup>7</sup>"}[nome]
+        risposta = (f"<b>La risposta.</b> Il computer prova {cerca} (con una bisezione)… "
+                    f"ma non trova una risposta che funzioni. Nel grafico vedi il tentativo "
+                    f"con {dl}{nome} = {_h(v)}</span>.")
+    elif succ:
+        risposta = (f"<b>La risposta.</b> {chi} con {dl}N = {v}</span>: contano solo i termini "
+                    f"con n &gt; {v} ({dl}zona arancione</span>). I primi {v}, in grigio, "
+                    f"non contano: a una successione si perdona qualunque inizio.")
+    elif stato["punto"] == "x0":
+        x0 = stato["x0"]
+        zona = {"entrambi": (f"0 &lt; |x| &lt; {_h(v)}" if x0 == 0
+                             else f"0 &lt; |x − {_h(x0)}| &lt; {_h(v)}"),
+                "destro": f"{_h(x0)} &lt; x &lt; {_h(x0 + v)} (solo a destra)",
+                "sinistro": f"{_h(x0 - v)} &lt; x &lt; {_h(x0)} (solo a sinistra)"}[stato["lato"]]
+        risposta = (f"<b>La risposta.</b> {chi} con {dl}δ = {_h(v)}</span>: contano solo gli x "
+                    f"con {zona}, la {dl}striscia arancione</span>. Il punto x₀ = {_h(x0)} "
+                    f"è <i>escluso</i>: lì f può anche non esistere, e il suo valore non conta.")
+    else:
+        dis = "x &gt; M" if stato["punto"] == "+inf" else "x &lt; M"
+        risposta = (f"<b>La risposta.</b> {chi} con {dl}M = {_h(v)}</span>: contano solo gli x "
+                    f"con {dis}, la {dl}zona arancione</span>. Quello che succede prima di M "
+                    f"non importa.")
+    passi.append(("🙋" if not auto else "🤖", risposta))
+
+    # 3. il verdetto
+    piu = "più piccolo" if nome == "δ" else "più grande"
+    if auto and r is not None and r.stato == "fuori_dominio":
+        passi.append(("⚠️", f"<b>Il verdetto.</b> {r.messaggio[0].upper()}{r.messaggio[1:]}."))
+    elif nessuno:
+        passi.append(("❌", f"<b>Il verdetto.</b> Nessun {nome} funziona: per quanto si stringa la "
+                      f"zona arancione, qualche punto esce sempre dalla zona azzurra. È il segno "
+                      f"(numerico) che il limite non è quello scelto, o che non esiste."))
+    elif auto:
+        quale = {"δ": "il δ più grande che funziona è circa",
+                 "N": "il più piccolo N che funziona è",
+                 "M": "il più piccolo M che funziona è circa"}[nome]
+        anche = "più piccolo" if nome == "δ" else "più grande"
+        passi.append(("✅", f"<b>Il verdetto.</b> Sui campioni controllati {quale} "
+                      f"{dl}{_h(r.valore)}</span>; va bene anche qualunque {nome} {anche}. "
+                      + ("Tutti i termini verdi stanno nella zona azzurra." if succ
+                         else "Tutta la parte verde della curva sta nella zona azzurra.")))
+    elif ver is not None and ver.ok:
+        passi.append(("✅", f"<b>Il verdetto.</b> Tutti i {ver.n_dominio} punti controllati nella "
+                      f"zona arancione cadono nella zona azzurra: risposta vincente!"))
+    elif ver is not None and ver.n_dominio == 0:
+        passi.append(("⚠️", f"<b>Il verdetto.</b> Nella zona arancione non c'è nessun punto in "
+                      f"cui {q} è definita: non c'è niente da controllare."))
+    else:
+        n = ver.n_viol if ver is not None else 0
+        passi.append(("❌", f"<b>Il verdetto.</b> {n} punti (in rosso) cadono fuori dalla zona "
+                      f"azzurra: questa risposta non basta. Prova un {nome} {piu}."))
+
+    # 4. e adesso?
+    stringi = "Rimpicciolisci ε" if lim == "finito" else "Aumenta K"
+    if nessuno:
+        dopo = ("Prova un altro L, oppure un ε più grande: a volte si vince qualche round, "
+                "ma il limite chiede di vincere <i>per ogni</i> ε.")
+    elif auto or (ver is not None and ver.ok):
+        dopo = (f"Un round vinto non basta: la definizione chiede una risposta <i>per ogni</i> "
+                f"{'ε &gt; 0' if lim == 'finito' else 'K &gt; 0'}. {stringi} (o premi 🎬 Anima) "
+                f"e guarda come {nome} deve adattarsi.")
+    else:
+        dopo = (f"Muovi lo slider di {nome} finché il {'rettangolo diventa verde' if lim == 'finito' and not succ else 'badge diventa verde'}, "
+                f"oppure passa a 🤖 per vedere la risposta del computer.")
+    passi.append(("🔁", f"<b>E adesso?</b> {dopo}"))
+    return passi

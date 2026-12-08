@@ -51,7 +51,7 @@ def scala_par():
 
 
 def tema():
-    return "scuro" if window.matchMedia("(prefers-color-scheme: dark)").matches else "chiaro"
+    return "scuro"  # tema unico
 
 
 def opzioni(**kw):
@@ -67,14 +67,14 @@ async def assicura_sympy():
     calcolo automatico di L). Mostra lo stato del caricamento."""
     if APP["sympy"]:
         return
-    imposta_stato("caricamento", "Caricamento sympy…")
+    imposta_stato("caricamento", "Carico sympy per leggere la tua funzione…")
     import pyodide_js  # API JS di Pyodide
 
     await pyodide_js.loadPackage(to_js(["sympy"]))
     import sympy  # noqa: F401
 
     APP["sympy"] = True
-    imposta_stato("pronto", "Python pronto · sympy caricato")
+    imposta_stato("pronto", "🐍 Python pronto · sympy caricato")
 
 
 def imposta_stato(classe, testo):
@@ -202,6 +202,7 @@ def disegna():
     katex(el("val-tex"), g.valori_tex(s, es))
     classe, testo = g.badge(s, es)
     mostra_badge(classe, testo)
+    mostra_spiegazione(g.spiegazione(s, es))
     # in manuale: valore del parametro accanto allo slider
     if s["modo"] == "manuale":
         el("out-par").value = c.fmt(es["usato"])
@@ -218,8 +219,20 @@ def katex(nodo, tex):
 
 def mostra_badge(classe, testo):
     b = el("badge")
-    b.className = f"badge {classe}"
+    # piccola "festa" quando si passa da sconfitta a vittoria
+    festa = classe == "ok" and APP.get("ultimo_badge") not in (None, "ok") and not APP["anima"]
+    APP["ultimo_badge"] = classe
+    b.className = f"badge {classe}" + (" festa" if festa else "")
     b.textContent = testo
+
+
+def mostra_spiegazione(passi):
+    """Passi generati da grafico.spiegazione: solo testo fisso e numeri."""
+    html = "".join(f'<li><span class="icona" aria-hidden="true">{i}</span><span>{t}</span></li>'
+                   for i, t in passi)
+    if html != APP.get("ultima_spiegazione"):
+        APP["ultima_spiegazione"] = html
+        el("spiegazione").innerHTML = html
 
 
 CONFIG_PLOTLY = None  # inizializzato in avvio()
@@ -293,7 +306,7 @@ async def aggiorna_L():
     """L automatico con sympy.limit (sempre sovrascrivibile a mano)."""
     await assicura_sympy()
     msg = el("msg-L")
-    msg.textContent = "Calcolo del limite con sympy…"
+    msg.textContent = "🧮 Calcolo il limite con sympy…"
     await asyncio.sleep(0)  # lascia aggiornare l'interfaccia
     var = "n" if STATO["tipo"] == "succ" else "x"
     try:
@@ -428,7 +441,7 @@ def on_L(_ev):
     STATO["L_tex"] = None
     APP["L_auto"] = False
     el("chk-Lauto").checked = False
-    el("msg-L").textContent = "L inserito a mano."
+    el("msg-L").textContent = "✍️ L scelto da te: vediamo se regge."
     programma_disegno()
 
 
@@ -503,10 +516,6 @@ def on_relayout(ev):
     programma_disegno()
 
 
-def on_tema(_ev):
-    programma_disegno()
-
-
 # --- animazione ---------------------------------------------------------------
 
 DURATA_ANIMAZIONE = 7000.0  # ms
@@ -555,7 +564,7 @@ _proxy_passo = create_proxy(_passo)
 def ferma_animazione():
     APP["anima"] = False
     b = el("btn-anima")
-    b.textContent = "▶ Anima ε"
+    b.textContent = "🎬 Anima ε"
     b.classList.remove("attivo")
 
 
@@ -585,12 +594,16 @@ def stato_in_url():
 def on_link(_ev):
     url = str(window.location.href).split("#")[0] + "#" + stato_in_url()
     window.history.replaceState(None, "", url)
+    avvia(_copia_link(url))
+
+
+async def _copia_link(url):
     msg = el("msg-link")
     try:
-        window.navigator.clipboard.writeText(url)
-        msg.textContent = "Link copiato negli appunti."
-    except Exception:  # noqa: BLE001
-        msg.textContent = url
+        await window.navigator.clipboard.writeText(url)
+        msg.textContent = "📋 Link copiato! Mandalo a chi vuoi: si aprirà proprio su questo esempio."
+    except Exception:  # noqa: BLE001  (permesso negato o contesto non sicuro)
+        msg.textContent = f"Copia questo link: {url}"
 
 
 async def stato_da_url():
@@ -664,6 +677,8 @@ async def avvio():
             break
         await asyncio.sleep(0.05)
     CONFIG_PLOTLY = to_js(dict(responsive=True, displaylogo=False, scrollZoom=True,
+                               # su telefono la barra degli strumenti copre la legenda
+                               displayModeBar=window.innerWidth >= 760,
                                modeBarButtonsToRemove=["select2d", "lasso2d",
                                                        "autoScale2d"]))
     sel = el("sel-esempio")
@@ -700,8 +715,6 @@ async def avvio():
     collega("btn-anima", "click", on_anima)
     collega("btn-vista", "click", on_vista)
     collega("btn-link", "click", on_link)
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener(
-        "change", create_proxy(on_tema))
 
     graf = el("grafico")
     window.Plotly.newPlot(graf, to_js([]), to_js({}), CONFIG_PLOTLY)
@@ -709,7 +722,7 @@ async def avvio():
 
     el("fs-controlli").disabled = False
     el("attesa").hidden = True
-    imposta_stato("pronto", "Python pronto")
+    imposta_stato("pronto", "🐍 Python pronto")
 
     try:
         ripristinato = await stato_da_url()

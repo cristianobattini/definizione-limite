@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Definizione di limite (ε-δ) — visualizzatore interattivo</title>
-  <meta name="description" content="Visualizzatore interattivo della definizione formale di limite (ε-δ, ε-N, ε-M) per successioni e funzioni, scritto in Python con PyScript.">
-  <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>ε</text></svg>">
+  <title>Il gioco del limite — la definizione ε-δ, da vedere e da giocare</title>
+  <meta name="description" content="Visualizzatore interattivo della definizione formale di limite (ε-δ, ε-N, ε-M) per successioni e funzioni: lo Scettico sceglie ε, tu rispondi con δ. Scritto in Python con PyScript.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0f1022">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
 
   <!-- KaTeX (definizione formale) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
@@ -21,35 +22,44 @@
 </head>
 <body>
   <header>
-    <h1>Definizione di limite <span class="sottotitolo">ε-δ, ε-N, ε-M interattivi</span></h1>
+    <div class="titolo">
+      <h1><span class="logo" aria-hidden="true">🎯</span> <span class="grad">Il gioco del limite</span></h1>
+      <p class="sottotitolo">
+        Lo <b class="c-eps">Scettico</b> sceglie <b class="c-eps">ε</b>, tu rispondi con
+        <b class="c-delta">δ</b>. Se hai una risposta per <em>ogni</em> ε, il limite è dimostrato.
+      </p>
+    </div>
     <div id="stato-py" class="stato caricamento" role="status" aria-live="polite">
-      <span class="spinner" aria-hidden="true"></span> Caricamento Python…
+      <span class="spinner" aria-hidden="true"></span> Sto svegliando Python…
     </div>
   </header>
 
   <main>
     <form id="controlli" class="pannello" autocomplete="off" onsubmit="return false">
       <fieldset id="fs-controlli" disabled>
+        <h2><span class="num">1</span> Scegli la funzione</h2>
         <label class="campo">
-          <span>Esempio</span>
+          <span>Un esempio pronto…</span>
           <select id="sel-esempio"></select>
         </label>
 
         <div class="campo">
-          <span>Oggetto</span>
-          <div class="segmenti" role="radiogroup">
-            <label><input type="radio" name="tipo" value="funz" checked> Funzione</label>
-            <label><input type="radio" name="tipo" value="succ"> Successione</label>
+          <span>…oppure scrivine una tua</span>
+          <div class="segmenti" role="radiogroup" aria-label="Oggetto">
+            <label><input type="radio" name="tipo" value="funz" checked> Funzione f(x)</label>
+            <label><input type="radio" name="tipo" value="succ"> Successione a<sub>n</sub></label>
           </div>
         </div>
 
         <label class="campo">
           <span id="lbl-expr">f(x) =</span>
           <input id="inp-expr" type="text" inputmode="text" spellcheck="false"
-                 placeholder="es. sin(x)/x" aria-describedby="err-expr">
+                 placeholder="es. sin(x)/x" aria-describedby="err-expr suggerimento">
+          <small id="suggerimento" class="nota-piccola">Puoi usare + − * / ^, sin, cos, tan, exp, log, sqrt, abs, pi, e…</small>
           <small id="err-expr" class="errore" aria-live="polite"></small>
         </label>
 
+        <h2><span class="num">2</span> Il limite da verificare</h2>
         <div class="riga" id="riga-punto">
           <label class="campo">
             <span>x tende a</span>
@@ -64,20 +74,20 @@
             <input id="inp-x0" type="number" step="any" value="0">
           </label>
           <label class="campo" id="campo-lato">
-            <span>Lato</span>
+            <span>Da che lato</span>
             <select id="sel-lato">
-              <option value="entrambi">bilaterale</option>
-              <option value="destro">destro (x₀⁺)</option>
-              <option value="sinistro">sinistro (x₀⁻)</option>
+              <option value="entrambi">due lati</option>
+              <option value="destro">destra x₀⁺</option>
+              <option value="sinistro">sinistra x₀⁻</option>
             </select>
           </label>
         </div>
 
         <div class="riga">
           <label class="campo">
-            <span>Limite</span>
+            <span>Il limite vale</span>
             <select id="sel-limite">
-              <option value="finito">finito L</option>
+              <option value="finito">un numero L</option>
               <option value="+inf">+∞</option>
               <option value="-inf">−∞</option>
             </select>
@@ -88,41 +98,42 @@
           </label>
         </div>
         <label class="spunta">
-          <input id="chk-Lauto" type="checkbox"> Calcola il limite con sympy
+          <input id="chk-Lauto" type="checkbox"> 🧮 Fammi calcolare il limite (sympy)
         </label>
         <small id="msg-L" class="nota-piccola" aria-live="polite"></small>
 
+        <h2><span class="num">3</span> Gioca</h2>
         <div class="campo">
-          <span>Modalità</span>
-          <div class="segmenti" role="radiogroup">
-            <label><input type="radio" name="modo" value="manuale"> Manuale (gioco)</label>
-            <label><input type="radio" name="modo" value="auto" checked> Automatica</label>
+          <span>Chi risponde allo Scettico?</span>
+          <div class="segmenti" role="radiogroup" aria-label="Modalità">
+            <label><input type="radio" name="modo" value="manuale"> 🎮 Io</label>
+            <label><input type="radio" name="modo" value="auto" checked> 🤖 Il computer</label>
           </div>
         </div>
 
-        <label class="campo cursore">
-          <span><span id="lbl-eps">ε</span> = <output id="out-eps">0.1</output></span>
-          <input id="rng-eps" type="range" min="0" max="1000" step="1" value="500">
+        <label class="campo cursore c-eps-bordo">
+          <span>Sfida dello Scettico: <b class="c-eps"><span id="lbl-eps">ε</span> = <output id="out-eps">0.1</output></b></span>
+          <input id="rng-eps" class="rng-eps" type="range" min="0" max="1000" step="1" value="500">
         </label>
 
-        <label class="campo cursore" id="campo-par">
-          <span><span id="lbl-par">δ</span> = <output id="out-par">0.1</output></span>
-          <input id="rng-par" type="range" min="0" max="1000" step="1" value="500">
+        <label class="campo cursore c-delta-bordo" id="campo-par">
+          <span>La tua risposta: <b class="c-delta"><span id="lbl-par">δ</span> = <output id="out-par">0.1</output></b></span>
+          <input id="rng-par" class="rng-delta" type="range" min="0" max="1000" step="1" value="500">
         </label>
 
         <label class="campo cursore" id="campo-nmax">
-          <span>n<sub>max</sub> = <output id="out-nmax">200</output></span>
+          <span>Quanti termini disegno: n<sub>max</sub> = <output id="out-nmax">200</output></span>
           <input id="rng-nmax" type="range" min="10" max="2000" step="10" value="200">
         </label>
 
         <label class="spunta">
-          <input id="chk-zoom" type="checkbox"> Zoom automatico sul rettangolo
+          <input id="chk-zoom" type="checkbox"> 🔍 Zoom automatico sul rettangolo
         </label>
 
         <div class="bottoni">
-          <button type="button" id="btn-anima">▶ Anima ε</button>
+          <button type="button" id="btn-anima" class="primario">🎬 Anima ε</button>
           <button type="button" id="btn-vista">⟲ Vista</button>
-          <button type="button" id="btn-link">🔗 Copia link</button>
+          <button type="button" id="btn-link">🔗 Condividi</button>
         </div>
         <small id="msg-link" class="nota-piccola" aria-live="polite"></small>
       </fieldset>
@@ -133,14 +144,49 @@
         <div id="def-tex" class="tex">Definizione di limite</div>
         <div id="val-tex" class="tex valori"></div>
         <div id="badge" class="badge" aria-live="polite"></div>
-        <p id="nota-esempio" class="nota-esempio"></p>
       </div>
+
       <div class="grafico-box pannello">
         <div id="grafico" aria-label="Grafico interattivo"></div>
-        <div id="attesa" class="attesa">Caricamento Python… la prima volta può richiedere qualche secondo.</div>
+        <div id="attesa" class="attesa">
+          <div><span class="logo-grande" aria-hidden="true">🐍</span><br>
+          Sto caricando Python nel tuo browser…<br><small>la prima volta può volerci qualche secondo</small></div>
+        </div>
       </div>
+
+      <div class="pannello passi-box">
+        <h2>👣 Passo per passo</h2>
+        <p id="nota-esempio" class="nota-esempio"></p>
+        <ol id="spiegazione" class="passi"></ol>
+      </div>
+
+      <details class="pannello guida">
+        <summary>📖 Come si legge la definizione (e perché è fatta così)</summary>
+        <div class="guida-testo">
+          <p><b>Un gioco a due.</b> Le frasi con «per ogni … esiste …» si capiscono bene come un gioco.
+          Lo <span class="c-eps">Scettico</span> non si fida e sceglie una tolleranza
+          <span class="c-eps">ε &gt; 0</span>, piccola quanto vuole. Tu devi rispondere con un
+          <span class="c-delta">δ &gt; 0</span> tale che <em>tutti</em> gli x abbastanza vicini a x₀
+          (a distanza minore di δ, ma diversi da x₀) abbiano f(x) entro ε da L.
+          Il limite vale L se hai una strategia vincente: una risposta per <em>ogni</em> ε.</p>
+          <p><b>L'ordine conta.</b> «∀ε ∃δ» significa che δ può dipendere da ε (e di solito
+          deve: più ε è piccolo, più δ si stringe). Con «∃δ ∀ε» sarebbe tutta un'altra storia.</p>
+          <p><b>Perché 0 &lt; |x − x₀|?</b> Il limite descrive cosa succede <em>vicino</em> a x₀, non
+          <em>in</em> x₀: f può non essere definita lì (come sin(x)/x in 0) o avere un valore
+          «sbagliato», e il limite non cambia. Per questo nel grafico x₀ è un cerchietto vuoto.</p>
+          <p><b>Le altre versioni sono lo stesso gioco.</b> Per x → +∞ la risposta è una soglia
+          <span class="c-delta">M</span> («da M in poi»); per le successioni un indice
+          <span class="c-delta">N</span> («da N in poi»). Per i limiti infiniti lo Scettico non
+          sceglie una striscia ma una soglia <span class="c-eps">K</span>, e chiede f(x) &gt; K.</p>
+          <p><b>Rigore, con onestà.</b> Il computer controlla la condizione su qualche migliaio di
+          punti, addensati vicino a x₀: è una <em>verifica numerica</em>, non una dimostrazione.
+          Per questo diciamo «δ stimato». Una dimostrazione vera trova δ in funzione di ε per
+          <em>tutti</em> gli x: qui lo vedi all'opera, sul foglio lo scrivi tu.</p>
+        </div>
+      </details>
+
       <p class="nota-fissa">
-        <strong>δ stimato</strong> (e così N e M): è una verifica <em>numerica</em> su un numero finito
+        <b>δ stimato</b> (e così N e M): è una verifica <em>numerica</em> su un numero finito
         di campioni, non una dimostrazione; può non vedere picchi molto stretti.
         I punti in cui f non è definita sono esclusi.
         <span id="tempo" class="tempo"></span>
@@ -149,7 +195,7 @@
   </main>
 
   <footer>
-    Python nel browser con <a href="https://pyscript.net/">PyScript</a> (Pyodide), numpy, sympy,
+    Fatto con Python nel browser: <a href="https://pyscript.net/">PyScript</a> (Pyodide), numpy, sympy,
     <a href="https://plotly.com/javascript/">Plotly.js</a> e <a href="https://katex.org/">KaTeX</a>.
   </footer>
 
