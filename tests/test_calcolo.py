@@ -59,6 +59,12 @@ def test_delta_monotono_e_verifica_manuale():
     assert not v.ok and v.n_viol > 0
 
 
+def test_cancellazione_numerica():
+    # (e^x − 1)/x: vicinissimo a 0 la virgola mobile dà 0, non 1
+    r = c.trova_delta(lambda x: (np.exp(x) - 1) / x, 0.0, 1.0, 0.1)
+    assert r.trovato and r.valore > 0.15
+
+
 def test_limite_sbagliato():
     r = c.trova_delta(lambda x: np.sin(x) / x, 0.0, 1.5, 0.1)
     assert not r.trovato

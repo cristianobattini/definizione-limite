@@ -32,7 +32,8 @@ N_LIN = 1500          # punti della griglia lineare (per lato)
 N_LOG = 700           # punti della griglia logaritmica (per lato)
 N_BORDO = 200         # punti extra vicino al bordo esterno dell'intorno
 REL_MIN = 1e-10       # distanza minima relativa (a δ) dal punto x₀
-DELTA_MIN = 1e-12     # sotto questa soglia "nessun δ trovato"
+D_PAVIMENTO = 1e-11   # ... ma mai sotto questa · max(1, |x₀|) (arrotondamento)
+DELTA_MIN = 1e-10     # · max(1, |x₀|): sotto questa soglia "nessun δ trovato"
 TOL_REL = 1e-3        # precisione relativa della bisezione geometrica
 X_MAX = 1e8           # orizzonte per x → ±∞
 CODA_MIN = 5          # successioni: termini minimi dopo N per accettare N
@@ -127,6 +128,12 @@ def condizione(y: np.ndarray, limite: str, L: float, soglia: float) -> np.ndarra
 # Campionamento
 # ---------------------------------------------------------------------------
 
+def pavimento(x0: float) -> float:
+    """Distanza minima da x0 dei campioni: più vicino, l'aritmetica in virgola
+    mobile non è più affidabile."""
+    return D_PAVIMENTO * max(1.0, abs(x0))
+
+
 def campioni_intorno(x0: float, delta: float, lato: str = "entrambi",
                      n_lin: int = N_LIN, n_log: int = N_LOG) -> np.ndarray:
     """Campioni di (x0 − δ, x0 + δ) \\ {x0} (o di un solo lato).
@@ -137,7 +144,11 @@ def campioni_intorno(x0: float, delta: float, lato: str = "entrambi",
     """
     # distanze dal punto, in (0, δ): estremo δ escluso (intorno aperto)
     lin = np.linspace(0.0, delta, n_lin + 1, endpoint=False)[1:]
-    d_min = max(delta * REL_MIN, abs(x0) * 4e-16, 1e-300)
+    # distanza minima da x0: abbastanza piccola da vedere le oscillazioni, ma
+    # non tanto da cadere negli errori di arrotondamento (es. (e^x − 1)/x per
+    # x ≈ 1e-20 vale 0 in virgola mobile, per cancellazione numerica)
+    pav = pavimento(x0)
+    d_min = max(delta * REL_MIN, pav)
     if d_min < delta:
         log = np.geomspace(d_min, delta, n_log, endpoint=False)
     else:
@@ -146,6 +157,7 @@ def campioni_intorno(x0: float, delta: float, lato: str = "entrambi",
     # proprio vicino a δ; una griglia fitta qui evita di sovrastimare δ
     bordo = delta * (1.0 - np.geomspace(1e-7, 4.0 / n_lin, N_BORDO))
     d = np.concatenate([lin, log, bordo])
+    d = d[d >= pav]
     parti = []
     if lato in ("entrambi", "destro"):
         parti.append(x0 + d)
@@ -201,12 +213,15 @@ def _bisezione_geometrica(funziona, lo: float, hi: float) -> float:
 
 def trova_delta(f, x0: float, L: float, soglia: float, lato: str = "entrambi",
                 limite: str = "finito", delta_max: float = 1.0,
-                delta_min: float = DELTA_MIN) -> Risultato:
+                delta_min: float | None = None) -> Risultato:
     """Stima il più grande δ ∈ (0, δ_max] che verifica la definizione.
 
     Il predicato "δ funziona" è monotono (se vale per δ vale per ogni δ' < δ),
     quindi si usa una bisezione (geometrica) su δ.
     """
+    if delta_min is None:
+        delta_min = DELTA_MIN * max(1.0, abs(x0))
+
     def funziona(d):
         return verifica_delta(f, x0, L, soglia, d, lato, limite).ok
 
